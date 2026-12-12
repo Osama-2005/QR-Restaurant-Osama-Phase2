@@ -1,0 +1,20 @@
+/*
+ * style.css
+ * A few extra rules on top of Bootstrap (all user stories).
+ */
+
+body {
+    background-color: #f8f9fa;
+}
+
+/* Price inside a menu card */
+.price {
+    color: #198754;
+    font-weight: bold;
+}
+
+/* Line under each category name on the menu */
+.category-title {
+    border-bottom: 3px solid #ffc107;
+    padding-bottom: 6px;
+}
