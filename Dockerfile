@@ -3,9 +3,9 @@
 # Stage 1: Build PHP environment
 FROM php:8.2-apache AS base
 
-# Install required system dependencies
-RUN apt-get update && apt-get install -y \
-    libzip-dev \
+# The base image can be older than Debian's latest security fixes, so "upgrade"
+# installs them (see docs/security-findings.md). Then add the PHP database extensions.
+RUN apt-get update && apt-get upgrade -y \
     && docker-php-ext-install pdo_mysql mysqli \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
