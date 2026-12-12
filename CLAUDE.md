@@ -94,7 +94,8 @@ Mark every place prepared for Ubay's work with a comment starting with `INTEGRAT
 ## Tests
 
 - PHPUnit 11 via Composer (`composer.json` require-dev, `phpunit.xml` with bootstrap `vendor/autoload.php`,
-  autoload classmap `src/`, coverage source `src/services`).
-- Test only `src/services` (pure logic). Models are checked manually in the browser / phpMyAdmin.
+  autoload classmap `src/`, coverage source `src/services` and `includes/functions.php`).
+- Test `src/services` (pure logic) and `includes/functions.php` (helpers, `tests/FunctionsTest.php`).
+  Models are checked manually in the browser / phpMyAdmin.
 - Run: `docker run --rm -v "${PWD}:/app" -w /app composer:2 install`
   then `docker run --rm -v "${PWD}:/app" -w /app php:8.2-cli vendor/bin/phpunit`
