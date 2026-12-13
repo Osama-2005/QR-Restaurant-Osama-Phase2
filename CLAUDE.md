@@ -30,6 +30,9 @@ We build **one user story at a time**. Only do the story you are asked for.
   `config/database.php` (class `Database`, method `connect()` returns PDO). Do not change that class.
 - Run: `docker compose up -d --build` → http://localhost:8080
 - Reset DB (re-runs `database/schema.sql`): `docker compose down -v` then up again.
+- **Never read or source `.env`** (it holds passwords). To run SQL, use the credentials that are
+  already inside the `db` container:
+  `docker compose exec -T -e Q="SELECT 1" db sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u"$MYSQL_USER" "$MYSQL_DATABASE" -e "$Q"'`
 
 ## Folder structure
 
