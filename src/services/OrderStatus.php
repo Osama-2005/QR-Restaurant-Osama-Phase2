@@ -2,7 +2,7 @@
 /*
  * OrderStatus.php
  * The order statuses and how they are shown to the customer. Used by US-04 (Track Order
- * Status), and later by US-06. No database and no session here, so it can be unit tested.
+ * Status) and US-06. No database and no session here, so it can be unit tested.
  */
 class OrderStatus
 {
@@ -53,7 +53,7 @@ class OrderStatus
         return $index === false ? -1 : $index;
     }
 
-    // True when the kitchen has nothing more to cook for this order (used later by US-06)
+    // True when the kitchen has nothing more to cook for this order (used by US-06)
     public static function isFinished(string $status): bool
     {
         return in_array($status, ['ready', 'served', self::CANCELLED], true);

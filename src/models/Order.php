@@ -70,7 +70,7 @@ class Order
     public function getItems(int $orderId): array
     {
         $stmt = $this->db->prepare(
-            'SELECT i.quantity, i.unit_price, m.name
+            'SELECT i.quantity, i.unit_price, m.name, m.prep_time_minutes
              FROM order_items i
              JOIN menu_items m ON m.id = i.menu_item_id
              WHERE i.order_id = ?
@@ -79,5 +79,25 @@ class Order
         $stmt->execute([$orderId]);
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    // US-06: the kitchen workload before this order. One number per order that is still
+    // waiting or being cooked: the preparation time of its slowest item.
+    public function getPrepTimesOfOrdersAhead(int $orderId): array
+    {
+        // Ids are given in the order the orders arrive, so a smaller id was placed earlier
+        // INTEGRATION: the kitchen screen (US-03) removes an order from the queue
+        // by changing its status to 'ready'
+        $stmt = $this->db->prepare(
+            "SELECT MAX(m.prep_time_minutes)
+             FROM orders o
+             JOIN order_items i ON i.order_id = o.id
+             JOIN menu_items m ON m.id = i.menu_item_id
+             WHERE o.status IN ('pending', 'preparing') AND o.id < ?
+             GROUP BY o.id"
+        );
+        $stmt->execute([$orderId]);
+
+        return array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
     }
 }
