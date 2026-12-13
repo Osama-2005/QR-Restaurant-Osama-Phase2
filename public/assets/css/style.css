@@ -48,3 +48,10 @@ body {
     color: #198754;
     font-weight: bold;
 }
+
+/* Estimated waiting time on the order page (US-06) */
+.wait-time {
+    font-size: 3rem;
+    font-weight: bold;
+    margin-bottom: 0;
+}
