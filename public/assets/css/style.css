@@ -18,3 +18,8 @@ body {
     border-bottom: 3px solid #ffc107;
     padding-bottom: 6px;
 }
+
+/* Small number box in the cart table (US-02) */
+.quantity-input {
+    width: 80px;
+}
