@@ -23,3 +23,28 @@ body {
 .quantity-input {
     width: 80px;
 }
+
+/* Order progress: Received -> Preparing -> Ready -> Served (US-04) */
+.progress-steps {
+    display: flex;
+    gap: 6px;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+/* A step that is not reached yet is grey */
+.progress-step {
+    flex: 1;
+    border-top: 6px solid #dee2e6;
+    padding-top: 6px;
+    color: #6c757d;
+    font-size: 0.85rem;
+    text-align: center;
+}
+
+.progress-step.done {
+    border-top-color: #198754;
+    color: #198754;
+    font-weight: bold;
+}
