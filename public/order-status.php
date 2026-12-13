@@ -2,9 +2,10 @@
 /*
  * order-status.php
  * US-02 Place Order: confirmation of a saved order.
- * US-04 (Track Order Status) will add the status to this page.
+ * US-04 Track Order Status: shows the status and updates it without reloading the page.
  */
 require_once __DIR__ . '/../includes/bootstrap.php';
+require_once __DIR__ . '/../includes/tracking.php';
 
 if (!currentTableId()) {
     flash('Please scan the QR code on your table', 'warning');
@@ -22,6 +23,7 @@ if (!$order) {
 }
 
 $items = $orderModel->getItems($orderId);
+$tracking = buildTrackingInfo($orderModel, $order);
 
 $pageTitle = 'Order #' . $order['id'];
 require_once __DIR__ . '/../includes/header.php';
@@ -31,6 +33,19 @@ require_once __DIR__ . '/../includes/header.php';
 <p class="text-muted">
     Table <?= e($order['table_number']) ?> &middot; placed at <?= e(date('H:i', strtotime($order['created_at']))) ?>
 </p>
+
+<!-- US-04: the script at the bottom keeps the badge and the steps up to date -->
+<div class="mb-4" aria-live="polite">
+    <p class="mb-2">
+        Status:
+        <span id="status-badge" class="badge fs-6 <?= e($tracking['badge_class']) ?>"><?= e($tracking['status_label']) ?></span>
+    </p>
+    <ol class="progress-steps">
+        <?php foreach (array_values(OrderStatus::STEPS) as $index => $label): ?>
+            <li class="progress-step<?= $index <= $tracking['step_index'] ? ' done' : '' ?>"><?= e($label) ?></li>
+        <?php endforeach; ?>
+    </ol>
+</div>
 
 <div class="card">
     <ul class="list-group list-group-flush">
@@ -52,5 +67,35 @@ require_once __DIR__ . '/../includes/header.php';
 <?php endif; ?>
 
 <a href="/index.php" class="btn btn-outline-secondary mt-3">Back to the menu</a>
+
+<script>
+    // US-04: ask the API for the status every 10 seconds, so the page is never reloaded
+    const statusUrl = '/api/order-status.php?id=<?= (int) $order['id'] ?>';
+
+    function updateStatus() {
+        fetch(statusUrl)
+            .then(function (response) {
+                if (!response.ok) {
+                    throw new Error('Status not available');
+                }
+                return response.json();
+            })
+            .then(function (data) {
+                const badge = document.getElementById('status-badge');
+                badge.textContent = data.status_label;
+                badge.className = 'badge fs-6 ' + data.badge_class;
+
+                // Colour the steps up to the current one (cancelled is -1, so none)
+                document.querySelectorAll('.progress-step').forEach(function (step, index) {
+                    step.classList.toggle('done', index <= data.step_index);
+                });
+            })
+            .catch(function () {
+                // For example no network: keep what is shown and try again next time
+            });
+    }
+
+    setInterval(updateStatus, 10000);
+</script>
 
 <?php require_once __DIR__ . '/../includes/footer.php'; ?>
