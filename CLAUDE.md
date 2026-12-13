@@ -27,7 +27,8 @@ We build **one user story at a time**. Only do the story you are asked for.
   `phpmyadmin` (port **8081**).
 - Apache document root is `public/`. Only files in `public/` are reachable from the browser.
 - DB settings come from environment variables (`.env`, see `.env.example`) through
-  `config/database.php` (class `Database`, method `connect()` returns PDO). Do not change that class.
+  `config/database.php` (class `Database`, method `connect()` returns PDO). Do not change that class
+  unless a task asks for it (AB#27 added TLS through `DB_SSL_CA` and status 500 on failure).
 - Run: `docker compose up -d --build` → http://localhost:8080
 - Reset DB (re-runs `database/schema.sql`): `docker compose down -v` then up again.
 - **Never read or source `.env`** (it holds passwords). To run SQL, use the credentials that are
@@ -41,7 +42,7 @@ public/              pages (entry points) + public/api/ (JSON) + public/assets/c
 src/models/          classes that run SQL; constructor receives PDO
 src/services/        pure logic, NO database and NO session (static methods) -> unit tested
 includes/            bootstrap.php, functions.php, header.php, footer.php
-config/database.php  (do not modify)
+config/database.php  (modify only when a task asks for it)
 database/schema.sql  all tables of all 7 stories + demo data
 tests/               PHPUnit tests, one file per service (e.g. tests/CartTest.php)
 docs/INTEGRATION.md  integration contract with Ubay

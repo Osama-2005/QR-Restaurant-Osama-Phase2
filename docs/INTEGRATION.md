@@ -93,6 +93,10 @@ that includes `bootstrap.php` therefore sees Jordan time. In phpMyAdmin or the
 MySQL command line you will see UTC (3 hours earlier) unless you first run
 `SET time_zone = '+03:00';`. This is expected.
 
+### Database connection on Azure
+
+`DB_SSL_CA` (set only on Azure) is the path of the CA certificates that `config/database.php` uses to open an encrypted (TLS) connection; leave it unset locally.
+
 ## 5. Integration points in the code
 
 Search the project for `INTEGRATION` to find every place prepared for the merge:
