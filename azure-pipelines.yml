@@ -1,5 +1,5 @@
-# CI pipeline of the QR Restaurant Ordering System.
-# Stages: Build -> Test -> Scan -> Package. A stage runs only if the one before it passed.
+# CI/CD pipeline of the QR Restaurant Ordering System.
+# Stages: Build -> Test -> Scan -> Package -> Deploy. A stage runs only if the one before it passed.
 
 # Run on every push to main, and on every pull request into main
 trigger:
@@ -21,6 +21,11 @@ variables:
   tag: '$(Build.BuildId)'
   # Minimum line coverage in percent
   coverageThreshold: 60
+  # Name of the Azure service connection created in the Azure DevOps project settings
+  azureServiceConnection: 'azure-connection'
+  # The Azure Web App that runs our container, and its public address
+  webAppName: 'qr-restaurant-osama'
+  appUrl: 'https://qr-restaurant-osama-fjgjdqdrh4cpc6gt.uaenorth-01.azurewebsites.net'
 
 stages:
   # Stage 1: check that the project is valid and that the Docker image can be built
@@ -164,3 +169,56 @@ stages:
               tags: |
                 $(tag)
                 latest
+
+  # Stage 5: put the new image on the Azure Web App and check that it works.
+  # Only for main, never for pull requests.
+  - stage: Deploy
+    displayName: 'Deploy'
+    dependsOn: Package
+    condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      # A "deployment" job is recorded in the history of its environment.
+      # The "production" environment has a manual approval check (set in Azure DevOps),
+      # so the stage waits until a person approves it.
+      - deployment: DeployJob
+        displayName: 'Deploy to Azure App Service'
+        environment: 'production'
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                # We deploy the image with this run's build ID, not "latest": "latest" changes
+                # with every run, but a build ID always means the same image. So we know what is
+                # running, and we can roll back by deploying an older ID.
+                - task: AzureWebAppContainer@1
+                  displayName: 'Deploy the image of this run'
+                  inputs:
+                    azureSubscription: '$(azureServiceConnection)'
+                    appName: '$(webAppName)'
+                    containers: 'osamasaleh2005/qr-restaurant:$(tag)'
+
+                # Smoke test. The new container needs time to start, so try several times.
+                - script: |
+                    healthy=false
+                    for attempt in $(seq 1 20); do
+                      echo "Health check, attempt $attempt of 20"
+                      if answer=$(curl -fsS --max-time 10 "$(appUrl)/health.php"); then
+                        echo "$answer"
+                        if echo "$answer" | grep -q '"status":"ok"'; then
+                          healthy=true
+                          break
+                        fi
+                      fi
+                      sleep 15
+                    done
+
+                    if [ "$healthy" != "true" ]; then
+                      echo "The application did not become healthy"
+                      exit 1
+                    fi
+
+                    # The menu page must work too
+                    code=$(curl -sS --max-time 30 -o /dev/null -w '%{http_code}' "$(appUrl)/index.php")
+                    echo "index.php returned $code"
+                    test "$code" = "200"
+                  displayName: 'Smoke test'
