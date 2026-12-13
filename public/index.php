@@ -3,6 +3,7 @@
  * index.php
  * US-01 View Menu: the customer scans the table QR code, which opens
  * index.php?table=TOKEN, and sees the available items grouped by category.
+ * US-02 Place Order: each item can be added to the cart from here.
  */
 require_once __DIR__ . '/../includes/bootstrap.php';
 
@@ -58,10 +59,23 @@ require_once __DIR__ . '/../includes/header.php';
         <?php foreach ($items as $item): ?>
             <div class="col-12 col-sm-6 col-lg-4">
                 <div class="card h-100">
-                    <div class="card-body">
+                    <!-- Flex column, so the "Add to cart" forms line up at the bottom of the cards -->
+                    <div class="card-body d-flex flex-column">
                         <h3 class="card-title h5"><?= e($item['name']) ?></h3>
                         <p class="card-text text-muted"><?= e($item['description']) ?></p>
-                        <p class="price mb-0"><?= e(money($item['price'])) ?></p>
+                        <p class="price mb-0 mt-auto"><?= e(money($item['price'])) ?></p>
+
+                        <!-- US-02: ordering is only possible after scanning a table QR code -->
+                        <?php if (currentTableId()): ?>
+                            <form method="post" action="/cart.php" class="d-flex gap-2 mt-2">
+                                <input type="hidden" name="action" value="add">
+                                <input type="hidden" name="item_id" value="<?= e($item['id']) ?>">
+                                <input type="number" name="quantity" class="form-control w-25" value="1"
+                                       min="1" max="<?= e(Cart::MAX_QUANTITY) ?>" required
+                                       aria-label="Quantity of <?= e($item['name']) ?>">
+                                <button type="submit" class="btn btn-warning flex-grow-1">Add to cart</button>
+                            </form>
+                        <?php endif; ?>
                     </div>
                 </div>
             </div>
