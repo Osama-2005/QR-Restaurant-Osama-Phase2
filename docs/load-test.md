@@ -119,13 +119,47 @@ Checked locally (without TLS, so no speed gain is expected here):
   the Docker health check of the database and the queries used for counting).
 - Menu, cart, place order, order status and `health.php` work, also after a database restart.
 
-**Limit to watch:** every Apache worker can hold one connection. Apache allows 150 workers by
-default and the local MySQL allows 151 connections. With more instances (scale out), check
-`max_connections` of the Azure database.
+**Database connection limit:** Azure MySQL B1ms has `max_connections` = 171, and Apache allows up
+to 150 workers per instance, so one instance is safe. Scaling out to 2 or more instances could
+exceed the limit (known limitation).
 
 ### Result
 
 | Run | VUs | Requests | Failed % | Avg | p95 | Max | `/health.php` avg / p95 (server) |
 |---|---|---|---|---|---|---|---|
 | Before (Azure, 16 Dec 2026) | 20 (max) | 1260 | 0.00% | 420 ms | 1.56 s | 3.46 s | 253 ms / 1264 ms |
-| After persistent connections (Azure) | | | | | | | |
+| After persistent connections (Azure, 16 Dec 2026) | 20 (max) | 1491 | 0.00% | 119.72 ms | 150.47 ms | 378.07 ms | 9 ms / 23 ms (k6 requests only) |
+
+In the after run (k6 run 3) all 1278 of 1278 checks passed, the minimum was 103.72 ms, the median
+113.05 ms and p90 138.14 ms, and the p95 threshold of 1.5 s passed.
+
+Server-side `TimeTaken`, counting only requests with the k6 user agent, before and after. The
+`/health.php` "before" values differ from the tables above, which were not filtered to k6.
+
+| Page | Average before | Average after | p95 before | p95 after |
+|---|---|---|---|---|
+| `/index.php` | 304 ms | 12 ms | 1430 ms | 35 ms |
+| `/cart.php` | 346 ms | 13 ms | 1900 ms | 39 ms |
+| `/health.php` | 272 ms | 9 ms | 1298 ms | 23 ms |
+
+`health.php` runs one simple query, yet it improved as much as the other pages. So the bottleneck
+was the TLS database connection opened on every request, not the B1 CPU: the earlier inference is
+now confirmed. The k6 minimum (about 103 ms) is mostly network time from Jordan to UAE North;
+the server time is about 12 ms.
+
+Query used in Log Analytics:
+
+```kusto
+AppServiceHTTPLogs
+| where TimeGenerated > ago(2d)
+| where UserAgent has "k6"
+| extend run = iff(TimeGenerated < now() - 1h, "1-before", "2-after")
+| summarize requests = count(),
+            avg_ms = round(avg(TimeTaken), 0),
+            p95_ms = percentile(TimeTaken, 95)
+  by run, CsUriStem
+| order by CsUriStem asc, run asc
+```
+
+Run on 16 Dec 2026 about 23:15 Jordan time; '1-before' = run 2 (16 Dec, after Always On), '2-after' = run 3.
+Both runs used the same script and settings, so the only change between them is the persistent connection.
