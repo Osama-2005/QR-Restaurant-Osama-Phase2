@@ -35,6 +35,12 @@ stages:
       - job: BuildJob
         displayName: 'Validate and build'
         steps:
+          - task: Docker@2
+            displayName: 'Log in to Docker Hub (avoid anonymous pull limit)'
+            inputs:
+              command: login
+              containerRegistry: $(dockerRegistryServiceConnection)
+
           - script: php -v
             displayName: 'Show PHP version'
 
@@ -115,6 +121,12 @@ stages:
       - job: ScanJob
         displayName: 'Dependency and image scan'
         steps:
+          - task: Docker@2
+            displayName: 'Log in to Docker Hub (avoid anonymous pull limit)'
+            inputs:
+              command: login
+              containerRegistry: $(dockerRegistryServiceConnection)
+
           - script: composer install --no-interaction --no-progress --prefer-dist
             displayName: 'Install PHP dependencies'
 
