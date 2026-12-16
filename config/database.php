@@ -24,7 +24,11 @@ class Database
 
         // Azure MySQL only accepts encrypted (TLS) connections. On Azure, DB_SSL_CA is the path
         // of the trusted certificates used to check the server. Locally it is not set.
-        $options = [];
+        // Persistent connection (AB#29): the same Apache worker keeps the connection open and
+        // reuses it, instead of a new TLS handshake on every request (slow on Azure).
+        // PDO rolls back a transaction that is still open when a request ends, so the next
+        // request never continues it. Order::create already rolls back itself on an error.
+        $options = [PDO::ATTR_PERSISTENT => true];
         $sslCa = getenv('DB_SSL_CA');
         if ($sslCa) {
             $options[PDO::MYSQL_ATTR_SSL_CA] = $sslCa;

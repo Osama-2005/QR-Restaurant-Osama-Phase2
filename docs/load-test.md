@@ -65,18 +65,67 @@ Redirects are counted as requests, so one visit is 7 requests.
 | Run date | VUs | Requests | Failed % | Avg | p95 | Max |
 |---|---|---|---|---|---|---|
 | 13 Dec 2026, about 23:27 | 20 (max) | 1323 | 0.00% | 332 ms | 843 ms | 4.32 s |
+| 16 Dec 2026, after enabling Always On | 20 (max) | 1260 | 0.00% | 420 ms | 1.56 s | 3.46 s |
 
-The run took 3 minutes and completed 189 iterations (visits). All 1134 checks passed, the median
+The first run (13 Dec) took 3 minutes and completed 189 iterations (visits). All 1134 checks passed, the median
 response time was 214 ms and p90 was 511 ms. **Both thresholds passed** (failed requests below 1%,
 p95 below 1500 ms).
 
-### What the dashboard showed
+In the second run (16 Dec) the median was 233 ms and p90 was 956 ms. No request failed, but
+**the p95 threshold of 1.5 s was crossed** (1.56 s).
+
+### What the dashboard showed (first run)
 
 Requests peaked at about 560 per minute, with 0 HTTP 5xx errors and 100% availability.
 There was a single response time spike of 4.4 s at about 23:21. It happened before the test and was
 caused by the container restart after enabling the App Service health check (cold start), not by the load.
 
-### Conclusion
+### Conclusion (first run)
 
 One B1 instance served 20 concurrent customers without errors. To handle more customers, the app
 can be scaled up (a larger plan) or scaled out (more instances).
+
+## Improvement from the data (AB#29)
+
+### The problem seen in the data
+
+Server-side times during the k6 run with 20 users, from Log Analytics (`AppServiceHTTPLogs`,
+`TimeTaken` is the time spent inside the server, so the network to Jordan is not included):
+
+| Page | Requests | Average | p95 | Max |
+|---|---|---|---|---|
+| `/health.php` | 210 | 253 ms | 1264 ms | 2352 ms |
+| `/index.php` | 720 | 304 ms | 1430 ms | 3273 ms |
+| `/cart.php` | 360 | 346 ms | 1900 ms | 3357 ms |
+
+The same code answers in about 36 ms on average locally (measured by k6 with 5 users, so it is
+only a rough comparison). `health.php` only connects to the database and runs `SELECT 1`, yet it
+is almost as slow as the real pages.
+
+**Conclusion:** the database connection is the bottleneck. Every request opened a new
+TLS-encrypted connection to Azure MySQL.
+
+### The change
+
+[`config/database.php`](../config/database.php) now uses a persistent PDO connection
+(`PDO::ATTR_PERSISTENT`): each Apache worker keeps its connection and reuses it for the next
+requests, so the TLS handshake is only done when a worker has no connection yet.
+
+Checked locally (without TLS, so no speed gain is expected here):
+
+- MySQL `Threads_connected` went from 1 (only the client asking) before the load test to 6, 11 and
+  11 after three 30 s runs with 5 users. It stops growing at about one connection per Apache worker.
+- About 390 requests in those runs added only 26 to the `Connections` counter (this also counts
+  the Docker health check of the database and the queries used for counting).
+- Menu, cart, place order, order status and `health.php` work, also after a database restart.
+
+**Limit to watch:** every Apache worker can hold one connection. Apache allows 150 workers by
+default and the local MySQL allows 151 connections. With more instances (scale out), check
+`max_connections` of the Azure database.
+
+### Result
+
+| Run | VUs | Requests | Failed % | Avg | p95 | Max | `/health.php` avg / p95 (server) |
+|---|---|---|---|---|---|---|---|
+| Before (Azure, 16 Dec 2026) | 20 (max) | 1260 | 0.00% | 420 ms | 1.56 s | 3.46 s | 253 ms / 1264 ms |
+| After persistent connections (Azure) | | | | | | | |
